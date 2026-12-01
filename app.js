@@ -339,14 +339,6 @@ statusEl.textContent = ok
       }
     } catch (e) {}
 
-    if (translated && translated.toLowerCase() !== key && !isTransliterationJunk(wordObj.de, translated)) {
-  const list = translated.split(/[,;]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
-  wordObj.ru = list;
-  translationCache[key] = list;
-  saveTranslationCache();
-  return list;
-}
-
     return ["перевод не найден"];
   }
 

@@ -67,22 +67,23 @@ function guessGermanArticle(word) {
 
 // Фильтр отсеивает имена собственные, города, устаревшие/мусорные формы из Wiktionary
 function isLikelyRealGermanWord(w) {
-  if (!w || w.length < 4 || w.length > 42) return false;
+  if (!w || w.length < 3 || w.length > 32) return false;
   if (!/^[A-Za-zÄÖÜäöüß]+$/.test(w)) return false;
-  // Отсеиваем имена/топонимы с типичными не-словарными окончаниями и двойными гласными в начале
-  if (/^(Aa|Ee|Oo|Uu|Ii)/.test(w) && !/^(Aal|Aas)/.test(w)) return false;
-  if (/(dorf|hausen|heim|stadt|burg|bach|berg|feld|stein|thal|tal|ingen|weiler|rode|itz|ow|sk|grad|abad|pur|stan|shire|ville|town|ford|port|land|stan|ien|er|erin)$/i.test(w)) {
-    // Оставляем слова с типичными немецкими суффиксами существительных/глаголов
-    if (!/(ung|heit|keit|schaft|tion|tät|ment|tum|nis|sal|er|erin|en|ern|eln)$/.test(w)) return false;
-  }
-  // Для слов с большой буквы требуем хотя бы один характерный немецкий корень/суффикс или длину >= 6
-  if (/^[A-ZÄÖÜ]/.test(w) && w.length < 6) {
-    if (!/(ung|heit|keit|schaft|nis|tum|sal|bau|zug|weg|tag|zeit|welt|wort|werk|haus|hand|kopf|land|luft|licht|buch|bild|geld|jahr|kind|mann|frau)$/.test(w.toLowerCase())) {
-      return false;
-    }
-  }
+  const low = w.toLowerCase();
+  const junk = new Set([
+    "the","you","and","sir","hey","dad","mom","miss","yes","yeah","wow","okay","cool","sorry",
+    "john","jack","sam","frank","mike","charlie","joe","michael","jim","jimmy","billy","bob",
+    "tony","sarah","danny","james","mary","jane","clark","johnny","ray","thomas","eddie",
+    "claire","kate","amanda","steve","roger","carter","emily","walter","dan","chuck","luke",
+    "dean","rachel","lord","commander","captain","lieutenant","sergeant","officer","detective",
+    "sheriff","doctor","mister","mrs","lady","madame","monsieur","fuck","fucking","shit","bitch",
+    "bastard","ass","dick","pussy","cock","nigger","whore","slut","motherfucker","bullshit"
+  ]);
+  if (junk.has(low)) return false;
   return true;
 }
+
+
 
 if (typeof WORDS_50K !== "undefined" && Array.isArray(WORDS_50K)) {
   const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
