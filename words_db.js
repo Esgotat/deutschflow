@@ -57,7 +57,6 @@ const INITIAL_WORDS = STARTER_RAW.map(function (item, idx) {
   };
 });
 
-// Определение рода немецкого существительного по типичным окончаниям
 function guessGermanArticle(word) {
   const w = word.toLowerCase();
   if (/(chen|lein|ment|um|tum)$/.test(w)) return "das";
@@ -66,15 +65,61 @@ function guessGermanArticle(word) {
   return "";
 }
 
+// Фильтр отсеивает имена собственные, города, устаревшие/мусорные формы из Wiktionary
+function isLikelyRealGermanWord(w) {
+  if (!w || w.length < 4 || w.length > 42) return false;
+  if (!/^[A-Za-zÄÖÜäöüß]+$/.test(w)) return false;
+  // Отсеиваем имена/топонимы с типичными не-словарными окончаниями и двойными гласными в начале
+  if (/^(Aa|Ee|Oo|Uu|Ii)/.test(w) && !/^(Aal|Aas)/.test(w)) return false;
+  if (/(dorf|hausen|heim|stadt|burg|bach|berg|feld|stein|thal|tal|ingen|weiler|rode|itz|ow|sk|grad|abad|pur|stan|shire|ville|town|ford|port|land|stan|ien|er|erin)$/i.test(w)) {
+    // Оставляем слова с типичными немецкими суффиксами существительных/глаголов
+    if (!/(ung|heit|keit|schaft|tion|tät|ment|tum|nis|sal|er|erin|en|ern|eln)$/.test(w)) return false;
+  }
+  // Для слов с большой буквы требуем хотя бы один характерный немецкий корень/суффикс или длину >= 6
+  if (/^[A-ZÄÖÜ]/.test(w) && w.length < 6) {
+    if (!/(ung|heit|keit|schaft|nis|tum|sal|bau|zug|weg|tag|zeit|welt|wort|werk|haus|hand|kopf|land|luft|licht|buch|bild|geld|jahr|kind|mann|frau)$/.test(w.toLowerCase())) {
+      return false;
+    }
+  }
+  return true;
+}
+
 if (typeof WORDS_50K !== "undefined" && Array.isArray(WORDS_50K)) {
   const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
-  const perLevel = Math.ceil(WORDS_50K.length / 6);
-  WORDS_50K.forEach(function (w, i) {
+  const normalWords = [];
+  const hardWords = [];
+
+  WORDS_50K.forEach(function (w) {
+    if (!isLikelyRealGermanWord(w)) return;
+    if (w.length >= 16) {
+      hardWords.push(w);
+    } else {
+      normalWords.push(w);
+    }
+  });
+
+  const perLevel = Math.ceil(normalWords.length / 6);
+  normalWords.forEach(function (w, i) {
     const lvl = levels.at(Math.min(5, Math.floor(i / perLevel)));
     const isCap = /^[A-ZÄÖÜ]/.test(w);
     INITIAL_WORDS.push({
       id: "w50k_" + (i + 1),
       level: lvl,
+      pos: isCap ? "noun" : "other",
+      article: isCap ? guessGermanArticle(w) : "",
+      de: w,
+      plural: "",
+      ru: [],
+      sentence: { de: w, ru: "" }
+    });
+  });
+
+  // Сложные составные слова (16+ букв) идут в отдельную категорию HARD
+  hardWords.forEach(function (w, i) {
+    const isCap = /^[A-ZÄÖÜ]/.test(w);
+    INITIAL_WORDS.push({
+      id: "hard_" + (i + 1),
+      level: "HARD",
       pos: isCap ? "noun" : "other",
       article: isCap ? guessGermanArticle(w) : "",
       de: w,

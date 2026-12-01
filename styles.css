@@ -1025,3 +1025,52 @@ body::before {
   margin: 0;
   line-height: 1.35;
 }
+
+/* === ФИКС МОБИЛЬНОЙ ВЁРСТКИ IPHONE И ДЛИННЫХ СЛОВ === */
+html, body {
+  overflow-x: hidden;
+  width: 100%;
+}
+
+.app-shell {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.word-item {
+  gap: 10px;
+  max-width: 100%;
+}
+
+.word-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.word-de {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+.word-meta-right {
+  flex-shrink: 0;
+}
+
+.task-main-word,
+.verify-word-box {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-size: clamp(20px, 6vw, 28px);
+}
+
+/* Чтобы клавиатура iPhone не закрывала кнопку в модалке */
+.modal-backdrop {
+  align-items: center;
+  padding: 14px 14px 28vh;
+}
+
+.modal-sheet {
+  max-height: 68dvh;
+}

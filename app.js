@@ -307,31 +307,49 @@ statusEl.textContent = ok
 });
 }
 }
-async function resolveWordTranslation(wordObj) {
-if (wordObj.ru && wordObj.ru.length > 0) return wordObj.ru;
-const key = wordObj.de.toLowerCase();
-if (translationCache[key] && translationCache[key].length > 0) {
-wordObj.ru = translationCache[key];
-return wordObj.ru;
+  function isTransliterationJunk(deWord, ruText) {
+    const map = { a:"а", b:"б", c:"ц", d:"д", e:"е", f:"ф", g:"г", h:"х", i:"и", j:"й", k:"к", l:"л", m:"м", n:"н", o:"о", p:"п", q:"к", r:"р", s:"с", t:"т", u:"у", v:"в", w:"в", x:"кс", y:"и", z:"ц", ä:"э", ö:"е", ü:"ю", ß:"сс" };
+    const approx = deWord.toLowerCase().split("").map(function (ch) { return map[ch] || ch; }).join("");
+    const cleanRu = ruText.toLowerCase().replace(/[^а-яё]/g, "");
+    return approx.length >= 4 && cleanRu === approx;
+  }
+
+  async function resolveWordTranslation(wordObj) {
+    if (wordObj.ru && wordObj.ru.length > 0) return wordObj.ru;
+    const key = wordObj.de.toLowerCase();
+    if (translationCache[key] && translationCache[key].length > 0) {
+      wordObj.ru = translationCache[key];
+      return wordObj.ru;
+    }
+
+    try {
+      const host = "api." + "mymemory." + "translated.net";
+      const u = new URL("https://" + host + "/get");
+      u.searchParams.set("q", wordObj.de);
+      u.searchParams.set("langpair", "de|ru");
+      const res = await fetch(u.toString());
+      const data = await res.json();
+      const translated = (data && data.responseData && data.responseData.translatedText) ? data.responseData.translatedText.trim() : "";
+      if (translated && translated.toLowerCase() !== key && !isTransliterationJunk(wordObj.de, translated)) {
+        const list = translated.split(/[,;]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+        wordObj.ru = list;
+        translationCache[key] = list;
+        saveTranslationCache();
+        return list;
+      }
+    } catch (e) {}
+
+    if (translated && translated.toLowerCase() !== key && !isTransliterationJunk(wordObj.de, translated)) {
+  const list = translated.split(/[,;]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+  wordObj.ru = list;
+  translationCache[key] = list;
+  saveTranslationCache();
+  return list;
 }
-try {
-const host = "api." + "mymemory." + "translated.net";
-const u = new URL("https://" + host + "/get");
-u.searchParams.set("q", wordObj.de);
-u.searchParams.set("langpair", "de|ru");
-const res = await fetch(u.toString());
-const data = await res.json();
-const translated = (data && data.responseData && data.responseData.translatedText) ? data.responseData.translatedText.trim() : "";
-if (translated && translated.toLowerCase() !== key) {
-const list = translated.split(/[,;]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
-wordObj.ru = list;
-translationCache[key] = list;
-saveTranslationCache();
-return list;
-}
-} catch (e) {}
-return ["перевод не найден (нет сети)"];
-}
+
+    return ["перевод не найден"];
+  }
+
 function getAllWords() {
 const base = typeof INITIAL_WORDS !== "undefined" && Array.isArray(INITIAL_WORDS) ? INITIAL_WORDS : [];
 return base.concat(state.customWords || []);
@@ -1042,80 +1060,111 @@ fbContainer.appendChild(el("div", "feedback-banner error", "Ошибка. Ост
 }
 }
 // === СЛОВАРЬ ===
-function renderLibrary() {
-const listEl = document.querySelector(".word-list");
-const statsEl = document.querySelector(".library-stats");
-const searchInp = document.querySelector(".library-controls input");
-const query = (searchInp ? searchInp.value : "").trim().toLowerCase();
-const all = getAllWords();
-const learnedSet = new Set(state.learnedIds);
-if (statsEl) {
-if (libLevelFilter === "ALL") {
-statsEl.textContent = "Всего выучено: " + learnedSet.size + " из " + all.length + " слов";
-} else {
-const lvlTotal = getTotalCountByLevel(libLevelFilter);
-const lvlLearned = getLearnedCountByLevel(libLevelFilter);
-const goalNote = libLevelFilter === "C2" ? "" : " (порог перехода: " + WORDS_TO_NEXT_LEVEL + ")";
-statsEl.textContent = "Уровень " + libLevelFilter + ": выучено " + lvlLearned + " из " + lvlTotal + goalNote;
-}
-}
-const filtered = all.filter(function (w) {
-if (libLevelFilter !== "ALL" && w.level !== libLevelFilter) return false;
-if (libStatusFilter === "LEARNED" && !learnedSet.has(w.id)) return false;
-if (libStatusFilter === "UNLEARNED" && learnedSet.has(w.id)) return false;
-if (query) {
-const ruJoined = (w.ru || []).join(" ").toLowerCase();
-if (!w.de.toLowerCase().includes(query) && !ruJoined.includes(query)) return false;
-}
-return true;
-});
-listEl.innerHTML = "";
-const slice = filtered.slice(0, libVisibleLimit);
-slice.forEach(function (w) {
-const done = learnedSet.has(w.id);
-const prefix = w.article ? w.article + " " : "";
-const cachedRu = (w.ru && w.ru.length > 0) ? w.ru : (translationCache[w.de.toLowerCase()] || []);
-const item = el("div", "word-item" + (done ? " learned" : ""));
-const main = el("div", "word-item-main");
-main.appendChild(el("span", "word-de", prefix + w.de));
-main.appendChild(el("span", "word-ru", done ? (cachedRu.join(", ") || "Выучено") : "Перевод скрыт"));
-const right = el("div", "word-meta-right");
-right.appendChild(el("span", "tag-lvl", w.level));
-if (done) {
-const tick = el("span", null, "✓");
-tick.style.color = "#0abab5";
-tick.style.fontWeight = "800";
-right.appendChild(tick);
-} else {
-const btn = el("button", "check-word-btn", "Знаю");
-btn.addEventListener("click", async function () {
-verifyTargetId = w.id;
-const modal = findModalByHeading("Проверка знания слова");
-if (!modal) return;
-modal.querySelector(".verify-word-box").textContent = prefix + w.de;
-const inp = modal.querySelector("input");
-if (inp) inp.value = "";
-modal.classList.remove("hidden");
-if (!w.ru || w.ru.length === 0) {
-await resolveWordTranslation(w);
-}
-});
-right.appendChild(btn);
-}
-item.appendChild(main);
-item.appendChild(right);
-listEl.appendChild(item);
-});
-if (filtered.length > libVisibleLimit) {
-const moreBtn = el("button", "secondary-btn", "Показать ещё (" + (filtered.length - libVisibleLimit) + " осталось)");
-moreBtn.style.marginTop = "8px";
-moreBtn.addEventListener("click", function () {
-libVisibleLimit += PAGE_SIZE;
-renderLibrary();
-});
-listEl.appendChild(moreBtn);
-}
-}
+  // === СЛОВАРЬ ===
+  function renderLibrary() {
+    const listEl = document.querySelector(".word-list");
+    const statsEl = document.querySelector(".library-stats");
+    const searchInp = document.querySelector(".library-controls input");
+    const query = (searchInp ? searchInp.value : "").trim().toLowerCase();
+
+    // Автоматически добавляем кнопку «🔥 Сложные» в панель уровней, если её ещё нет
+    const levelChipsBox = document.querySelector("#lib-level-chips") || document.querySelectorAll(".filter-chips").item(0);
+    if (levelChipsBox && !levelChipsBox.querySelector("[data-lvl='HARD']")) {
+      const hardChip = el("button", "chip", "🔥 Сложные");
+      hardChip.dataset.lvl = "HARD";
+      hardChip.addEventListener("click", function () {
+        levelChipsBox.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("active"); });
+        hardChip.classList.add("active");
+        libLevelFilter = "HARD";
+        libVisibleLimit = PAGE_SIZE;
+        renderLibrary();
+      });
+      levelChipsBox.appendChild(hardChip);
+    }
+
+    const all = getAllWords();
+    const learnedSet = new Set(state.learnedIds);
+
+    if (statsEl) {
+      if (libLevelFilter === "ALL") {
+        statsEl.textContent = "Всего выучено: " + learnedSet.size + " из " + all.length + " слов";
+      } else if (libLevelFilter === "HARD") {
+        const lvlTotal = getTotalCountByLevel("HARD");
+        const lvlLearned = getLearnedCountByLevel("HARD");
+        statsEl.textContent = "Сложные составные слова: выучено " + lvlLearned + " из " + lvlTotal;
+      } else {
+        const lvlTotal = getTotalCountByLevel(libLevelFilter);
+        const lvlLearned = getLearnedCountByLevel(libLevelFilter);
+        const goalNote = libLevelFilter === "C2" ? "" : " (порог перехода: " + WORDS_TO_NEXT_LEVEL + ")";
+        statsEl.textContent = "Уровень " + libLevelFilter + ": выучено " + lvlLearned + " из " + lvlTotal + goalNote;
+      }
+    }
+
+    const filtered = all.filter(function (w) {
+      if (libLevelFilter !== "ALL" && w.level !== libLevelFilter) return false;
+      if (libStatusFilter === "LEARNED" && !learnedSet.has(w.id)) return false;
+      if (libStatusFilter === "UNLEARNED" && learnedSet.has(w.id)) return false;
+      if (query) {
+        const ruJoined = (w.ru || []).join(" ").toLowerCase();
+        if (!w.de.toLowerCase().includes(query) && !ruJoined.includes(query)) return false;
+      }
+      return true;
+    });
+
+    listEl.innerHTML = "";
+    const slice = filtered.slice(0, libVisibleLimit);
+
+    slice.forEach(function (w) {
+      const done = learnedSet.has(w.id);
+      const prefix = w.article ? w.article + " " : "";
+      const cachedRu = (w.ru && w.ru.length > 0) ? w.ru : (translationCache[w.de.toLowerCase()] || []);
+
+      const item = el("div", "word-item" + (done ? " learned" : ""));
+      const main = el("div", "word-item-main");
+      main.appendChild(el("span", "word-de", prefix + w.de));
+      main.appendChild(el("span", "word-ru", done ? (cachedRu.join(", ") || "Выучено") : "Перевод скрыт"));
+
+      const right = el("div", "word-meta-right");
+      right.appendChild(el("span", "tag-lvl", w.level === "HARD" ? "Сложное" : w.level));
+
+      if (done) {
+        const tick = el("span", null, "✓");
+        tick.style.color = "#0abab5";
+        tick.style.fontWeight = "800";
+        right.appendChild(tick);
+      } else {
+        const btn = el("button", "check-word-btn", "Знаю");
+        btn.addEventListener("click", async function () {
+          verifyTargetId = w.id;
+          const modal = findModalByHeading("Проверка знания слова");
+          if (!modal) return;
+          modal.querySelector(".verify-word-box").textContent = prefix + w.de;
+          const inp = modal.querySelector("input");
+          if (inp) inp.value = "";
+          modal.classList.remove("hidden");
+          if (!w.ru || w.ru.length === 0) {
+            await resolveWordTranslation(w);
+          }
+        });
+        right.appendChild(btn);
+      }
+
+      item.appendChild(main);
+      item.appendChild(right);
+      listEl.appendChild(item);
+    });
+
+    if (filtered.length > libVisibleLimit) {
+      const moreBtn = el("button", "secondary-btn", "Показать ещё (" + (filtered.length - libVisibleLimit) + " осталось)");
+      moreBtn.style.marginTop = "8px";
+      moreBtn.addEventListener("click", function () {
+        libVisibleLimit += PAGE_SIZE;
+        renderLibrary();
+      });
+      listEl.appendChild(moreBtn);
+    }
+  }
+
 // === ДОСТИЖЕНИЯ ===
 function renderAchievements() {
 const ov = getOverallStats();
