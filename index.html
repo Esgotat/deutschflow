@@ -1,0 +1,225 @@
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="DeutschFlow" />
+  <title>DeutschFlow — Тренажёр немецкого</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="app-badge" id="global-badge">A1</div>
+        <div>
+          <h1 class="app-title" id="header-title">Учёба</h1>
+          <p class="app-subtitle" id="header-subtitle">Словарь: 0 выучено</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="open-memory-btn" title="Память и бэкап">⚙</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ВКЛАДКА 1: УЧЁБА -->
+      <section id="view-study" class="tab-view active">
+        <div id="study-grid" class="study-grid"></div>
+
+        <div id="exercise-arena" class="exercise-arena hidden">
+          <div class="arena-header">
+            <button class="back-btn" id="arena-back-btn">← К разделам</button>
+            <div class="arena-meta">
+              <span class="pill" id="arena-lvl-pill">A1</span>
+              <div class="attempts-dots" id="attempts-dots">
+                <span class="dot active"></span>
+                <span class="dot active"></span>
+                <span class="dot active"></span>
+              </div>
+              <button class="icon-btn" id="arena-rules-btn" title="Правила">!</button>
+            </div>
+          </div>
+          <div class="card arena-card" id="arena-card"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: СЛОВАРЬ -->
+      <section id="view-library" class="tab-view">
+        <div class="library-controls">
+          <div class="row-between">
+            <input type="text" id="lib-search-input" class="text-input" placeholder="Поиск немецкого или русского слова..." />
+            <button class="primary-btn small" id="open-add-modal-btn">+ Своё</button>
+          </div>
+          <div class="filter-chips" id="lib-level-chips">
+            <button class="chip active" data-lvl="ALL">Все</button>
+            <button class="chip" data-lvl="A1">A1</button>
+            <button class="chip" data-lvl="A2">A2</button>
+            <button class="chip" data-lvl="B1">B1</button>
+            <button class="chip" data-lvl="B2">B2</button>
+            <button class="chip" data-lvl="C1">C1</button>
+            <button class="chip" data-lvl="C2">C2</button>
+          </div>
+          <div class="filter-chips" id="lib-status-chips">
+            <button class="chip active" data-st="ALL">Все слова</button>
+            <button class="chip" data-st="LEARNED">Выученные</button>
+            <button class="chip" data-st="UNLEARNED">Неизученные</button>
+          </div>
+        </div>
+        <div class="library-stats" id="lib-stats">Выучено: 0</div>
+        <div class="word-list" id="word-list"></div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ДОСТИЖЕНИЯ -->
+      <section id="view-achievements" class="tab-view">
+        <div class="card overall-card">
+          <div class="overall-top">
+            <div>
+              <span class="muted-label">Общий уровень языка</span>
+              <h2 class="overall-level" id="ach-overall-lvl">A1</h2>
+            </div>
+            <div class="xp-box">
+              <span class="xp-value" id="ach-total-xp">0 XP</span>
+              <span class="muted-label" id="ach-ceiling">Потолок: A1</span>
+            </div>
+          </div>
+          <div class="progress-track large">
+            <div class="progress-fill" id="ach-overall-bar"></div>
+          </div>
+          <div class="levels-legend" id="levels-legend"></div>
+        </div>
+
+        <h3 class="section-heading">Прогресс по тренажёрам</h3>
+        <div class="card skills-breakdown" id="skills-breakdown"></div>
+
+        <h3 class="section-heading">Достижения</h3>
+        <div class="achievements-grid" id="achievements-grid"></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-target="view-study" data-title="Учёба">
+        <span class="nav-icon">🧠</span>
+        <span>Учёба</span>
+      </button>
+      <button class="nav-item" data-target="view-library" data-title="Словарь">
+        <span class="nav-icon">📚</span>
+        <span>Словарь</span>
+      </button>
+      <button class="nav-item" data-target="view-achievements" data-title="Достижения">
+        <span class="nav-icon">🏆</span>
+        <span>Достижения</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- МОДАЛКА ПРАВИЛ -->
+  <div id="modal-rules" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Правила</h3>
+        <button class="icon-btn" data-close="modal-rules">✕</button>
+      </div>
+      <div id="rules-content"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА ДОБАВЛЕНИЯ СЛОВА -->
+  <div id="modal-add-word" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Добавить слово в словарь</h3>
+        <button class="icon-btn" data-close="modal-add-word">✕</button>
+      </div>
+      <div class="form-stack">
+        <label>Уровень
+          <select id="add-lvl" class="text-input">
+            <option value="A1">A1</option>
+            <option value="A2">A2</option>
+            <option value="B1">B1</option>
+            <option value="B2">B2</option>
+            <option value="C1">C1</option>
+            <option value="C2">C2</option>
+          </select>
+        </label>
+        <label>Часть речи
+          <select id="add-pos" class="text-input">
+            <option value="noun">Существительное</option>
+            <option value="verb">Глагол</option>
+            <option value="adj">Прилагательное / Наречие</option>
+          </select>
+        </label>
+        <label>Артикль (для существительных)
+          <select id="add-art" class="text-input">
+            <option value="der">der (мужской)</option>
+            <option value="die">die (женский)</option>
+            <option value="das">das (средний)</option>
+          </select>
+        </label>
+        <label>Немецкое слово (без артикля)
+          <input type="text" id="add-de" class="text-input" placeholder="Например: Tisch" />
+        </label>
+        <label>Множественное число (необязательно)
+          <input type="text" id="add-pl" class="text-input" placeholder="Например: Tische" />
+        </label>
+        <label>Перевод и синонимы (через запятую)
+          <input type="text" id="add-ru" class="text-input" placeholder="Например: стол" />
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="add-learned" checked />
+          <span>Сразу отметить как выученное</span>
+        </label>
+        <button class="primary-btn" id="save-word-btn">Сохранить слово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА ПРОВЕРКИ СЛОВА ИЗ СЛОВАРЯ -->
+  <div id="modal-verify" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Проверка знания слова</h3>
+        <button class="icon-btn" data-close="modal-verify">✕</button>
+      </div>
+      <div class="form-stack">
+        <div class="verify-word-box" id="verify-word-display">der Hund</div>
+        <input type="text" id="verify-input" class="text-input" placeholder="Введите перевод на русском..." />
+        <button class="primary-btn" id="verify-submit-btn">Проверить и засчитать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА ПАМЯТИ И БЭКАПА -->
+  <div id="modal-memory" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Память и резервная копия</h3>
+        <button class="icon-btn" data-close="modal-memory">✕</button>
+      </div>
+      <div class="form-stack">
+        <div class="storage-status" id="storage-status">Проверка постоянного хранилища iOS...</div>
+        <button class="primary-btn" id="export-json-btn">⬇ Скачать резервную копию (.json)</button>
+        <label class="secondary-btn file-label">
+          ⬆ Восстановить из файла (.json)
+          <input type="file" id="import-json-input" accept=".json" hidden />
+        </label>
+        <button class="danger-btn" id="reset-all-btn">Сбросить весь прогресс</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="words_50k.js"></script>
+<script src="words_db.js"></script>
+<script src="app.js"></script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>
