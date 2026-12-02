@@ -1289,24 +1289,29 @@ return Array.from(document.querySelectorAll(".modal-backdrop")).find(function (m
 return (m.querySelector("h3")?.textContent || "").includes(titlePart);
 });
 }
-function fillRulesModal(modal) {
-const body = modal.querySelector(".modal-body, .form-stack, div:last-child");
-if (!body) return;
-body.innerHTML = "";
-if (activeSection === "cases") {
-body.appendChild(el("p", null, "4 падежа немецкого языка:"));
-body.appendChild(el("p", null, "• Nominativ (Кто? Что?): der / die / das"));
-body.appendChild(el("p", null, "• Genitiv (Чей?): des (+s/es) / der / des (+s/es)"));
-body.appendChild(el("p", null, "• Dativ (Кому? Где?): dem / der / dem"));
-body.appendChild(el("p", null, "• Akkusativ (Кого? Что?): den / die / das"));
-} else if (activeSection === "gender") {
-body.appendChild(el("p", null, "• der: дни недели, месяцы, времена года, окончания -er, -ig, -ling."));
-body.appendChild(el("p", null, "• die: большинство слов на -e, окончания -ung, -heit, -keit, -schaft, -tion."));
-body.appendChild(el("p", null, "• das: уменьшительные -chen, -lein, инфинитивы, окончания -ment, -um."));
-} else {
-body.appendChild(el("p", null, "В мужском роде в Akkusativ артикль меняется на den, в Dativ — на dem, в Genitiv — на des (+ окончание -s/-es)."));
-}
-}
+  function fillRulesModal(modal) {
+    let body = modal.querySelector("#rules-content");
+    if (!body) {
+      body = el("div");
+      body.id = "rules-content";
+      modal.querySelector(".modal-sheet")?.appendChild(body);
+    }
+    body.innerHTML = "";
+    if (activeSection === "cases") {
+      body.appendChild(el("p", null, "4 падежа немецкого языка:"));
+      body.appendChild(el("p", null, "• Nominativ (Кто? Что?): der / die / das"));
+      body.appendChild(el("p", null, "• Genitiv (Чей?): des (+s/es) / der / des (+s/es)"));
+      body.appendChild(el("p", null, "• Dativ (Кому? Где?): dem / der / dem"));
+      body.appendChild(el("p", null, "• Akkusativ (Кого? Что?): den / die / das"));
+    } else if (activeSection === "gender") {
+      body.appendChild(el("p", null, "• der: дни недели, месяцы, времена года, окончания -er, -ig, -ling."));
+      body.appendChild(el("p", null, "• die: большинство слов на -e, окончания -ung, -heit, -keit, -schaft, -tion."));
+      body.appendChild(el("p", null, "• das: уменьшительные -chen, -lein, инфинитивы, окончания -ment, -um."));
+    } else {
+      body.appendChild(el("p", null, "В мужском роде в Akkusativ артикль меняется на den, в Dativ — на dem, в Genitiv — на des (+ окончание -s/-es)."));
+    }
+  }
+
 document.addEventListener("DOMContentLoaded", async function () {
 await loadTranslationCache();
 requestPersistentStorage();
@@ -1352,14 +1357,15 @@ const modal = findModalByHeading("Память");
 if (modal) modal.classList.remove("hidden");
 });
 }
-    document.querySelectorAll(".modal-backdrop").forEach(function (modal) {
-      modal.addEventListener("click", function (e) {
-        const clickedBackdrop = e.target === modal;
-        const clickedCloseBtn = Boolean(e.target.closest("[data-close], .modal-header button, .modal-header .icon-btn"));
-        if (clickedBackdrop || clickedCloseBtn) {
+        document.querySelectorAll(".modal-backdrop").forEach(function (modal) {
+      modal.style.cursor = "pointer";
+      function tryClose(e) {
+        if (!e.target.closest(".modal-sheet") || e.target.closest("[data-close], .modal-header button, .modal-header .icon-btn")) {
           modal.classList.add("hidden");
         }
-      });
+      }
+      modal.addEventListener("click", tryClose);
+      modal.addEventListener("touchend", tryClose);
     });
 
 const filterGroups = Array.from(document.querySelectorAll(".filter-chips"));
