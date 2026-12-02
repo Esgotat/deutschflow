@@ -1,4 +1,4 @@
-const CACHE_NAME = "deutschflow-v8";
+const CACHE_NAME = "deutschflow-v12";
 const ASSETS = [
   "./",
   "./index.html",

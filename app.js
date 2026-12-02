@@ -307,11 +307,49 @@ statusEl.textContent = ok
 });
 }
 }
-  function isTransliterationJunk(deWord, ruText) {
-    const map = { a:"а", b:"б", c:"ц", d:"д", e:"е", f:"ф", g:"г", h:"х", i:"и", j:"й", k:"к", l:"л", m:"м", n:"н", o:"о", p:"п", q:"к", r:"р", s:"с", t:"т", u:"у", v:"в", w:"в", x:"кс", y:"и", z:"ц", ä:"э", ö:"е", ü:"ю", ß:"сс" };
-    const approx = deWord.toLowerCase().split("").map(function (ch) { return map[ch] || ch; }).join("");
-    const cleanRu = ruText.toLowerCase().replace(/[^а-яё]/g, "");
-    return approx.length >= 4 && cleanRu === approx;
+    function isValidRussianTranslation(deWord, ruText) {
+    if (!ruText) return false;
+    const clean = ruText.trim().toLowerCase();
+    if (clean.length < 2 || clean.length > 70) return false;
+    if (!/[а-яё]{2,}/.test(clean)) return false;
+    if (/[0-9a-zA-Z]/.test(clean)) return false;
+    if (/(mymemory|warning|invalid|error|query|example|translated)/.test(clean)) return false;
+    return true;
+  }
+
+  async function fetchGoogleTranslate(text) {
+    const host = "translate." + "googleapis" + ".com";
+    const u = new URL("https://" + host + "/translate_a/single");
+    u.searchParams.set("client", "gtx");
+    u.searchParams.set("sl", "de");
+    u.searchParams.set("tl", "ru");
+    u.searchParams.set("dt", "t");
+    u.searchParams.set("dt", "bd");
+    u.searchParams.set("q", text);
+
+    const res = await fetch(u.toString());
+    if (!res.ok) throw new Error("GT HTTP " + res.status);
+    const data = await res.json();
+
+    const results = [];
+    // 1. Основной перевод
+    if (Array.isArray(data) && Array.isArray(data.at(0)) && Array.isArray(data.at(0).at(0))) {
+      const mainTr = String(data.at(0).at(0).at(0) || "").trim().toLowerCase();
+      if (mainTr) results.push(mainTr);
+    }
+    // 2. Словарные значения и синонимы по частям речи (data[1])
+    if (Array.isArray(data) && Array.isArray(data.at(1))) {
+      data.at(1).forEach(function (group) {
+        const terms = Array.isArray(group) ? group.at(1) : null;
+        if (Array.isArray(terms)) {
+          terms.slice(0, 4).forEach(function (t) {
+            const val = String(t || "").trim().toLowerCase();
+            if (val && !results.includes(val)) results.push(val);
+          });
+        }
+      });
+    }
+    return results;
   }
 
   async function resolveWordTranslation(wordObj) {
@@ -322,24 +360,28 @@ statusEl.textContent = ok
       return wordObj.ru;
     }
 
-    try {
-      const host = "api." + "mymemory." + "translated.net";
-      const u = new URL("https://" + host + "/get");
-      u.searchParams.set("q", wordObj.de);
-      u.searchParams.set("langpair", "de|ru");
-      const res = await fetch(u.toString());
-      const data = await res.json();
-      const translated = (data && data.responseData && data.responseData.translatedText) ? data.responseData.translatedText.trim() : "";
-      if (translated && translated.toLowerCase() !== key && !isTransliterationJunk(wordObj.de, translated)) {
-        const list = translated.split(/[,;]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
-        wordObj.ru = list;
-        translationCache[key] = list;
-        saveTranslationCache();
-        return list;
-      }
-    } catch (e) {}
+    // Сначала пробуем с заглавной буквы (как существительное), затем в исходном виде
+    const variants = [
+      wordObj.de.charAt(0).toUpperCase() + wordObj.de.slice(1),
+      wordObj.de.toLowerCase()
+    ];
 
-    return ["перевод не найден"];
+    for (let i = 0; i < variants.length; i++) {
+      try {
+        const rawList = await fetchGoogleTranslate(variants.at(i));
+        const validList = rawList.filter(function (s) {
+          return isValidRussianTranslation(wordObj.de, s);
+        });
+        if (validList.length > 0) {
+          wordObj.ru = validList.slice(0, 5);
+          translationCache[key] = wordObj.ru;
+          saveTranslationCache();
+          return wordObj.ru;
+        }
+      } catch (e) {}
+    }
+
+    return ["перевод не найден (проверьте сеть)"];
   }
 
 function getAllWords() {
@@ -1310,10 +1352,16 @@ const modal = findModalByHeading("Память");
 if (modal) modal.classList.remove("hidden");
 });
 }
-document.querySelectorAll(".modal-backdrop").forEach(function (modal) {
-const closeBtn = modal.querySelector(".modal-header button, .icon-btn");
-if (closeBtn) closeBtn.addEventListener("click", function () { modal.classList.add("hidden"); });
-});
+    document.querySelectorAll(".modal-backdrop").forEach(function (modal) {
+      modal.addEventListener("click", function (e) {
+        const clickedBackdrop = e.target === modal;
+        const clickedCloseBtn = Boolean(e.target.closest("[data-close], .modal-header button, .modal-header .icon-btn"));
+        if (clickedBackdrop || clickedCloseBtn) {
+          modal.classList.add("hidden");
+        }
+      });
+    });
+
 const filterGroups = Array.from(document.querySelectorAll(".filter-chips"));
 const levelChipsBox = filterGroups.at(0);
 const statusChipsBox = filterGroups.at(1);
