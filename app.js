@@ -751,103 +751,137 @@ while (state.wordQueue.length < state.batchSize && sorted.length > 0) {
 state.wordQueue.push(sorted.shift().id);
 }
 }
-function renderWordsMode() {
-const arena = document.querySelector(".exercise-arena");
-const card = arena.querySelector(".arena-card");
-const dots = arena.querySelector(".attempts-dots");
-const pill = arena.querySelector(".pill");
-if (dots) dots.style.visibility = "hidden";
-if (pill) pill.textContent = state.skills.words.level;
-card.innerHTML = "";
-refillQueue();
-if (state.wordQueue.length === 0) {
-const box = el("div");
-box.appendChild(el("div", "task-prompt-label", "Фантастика!"));
-box.appendChild(el("div", "task-main-word", "Все слова выучены! 🎉"));
-box.appendChild(el("div", "task-sub-hint", "Ты покорил весь словарь. Можешь добавить свои слова во вкладке «Словарь»."));
-card.appendChild(box);
-return;
-}
-const currentId = state.wordQueue.at(0);
-const w = getAllWords().find(function (item) { return item.id === currentId; });
-const prefix = w.article ? w.article + " " : "";
-const curLvl = state.skills.words.level;
-const learnedInLvl = getLearnedCountByLevel(curLvl);
-const topSection = el("div");
-const metaRow = el("div");
-metaRow.style.display = "flex";
-metaRow.style.justifyContent = "space-between";
-metaRow.style.alignItems = "center";
-metaRow.appendChild(el("span", "task-prompt-label", curLvl + ": " + learnedInLvl + "/" + WORDS_TO_NEXT_LEVEL + " • Список: " + state.wordQueue.length));
-const sizeLabel = el("label", null, "Набор: ");
-sizeLabel.style.fontSize = "12px";
-sizeLabel.style.fontWeight = "700";
-const sizeInp = el("input");
-sizeInp.type = "number";
-sizeInp.min = "2";
-sizeInp.max = "50";
-sizeInp.value = String(state.batchSize);
-sizeInp.style.width = "48px";
-sizeInp.style.padding = "4px";
-sizeInp.style.borderRadius = "6px";
-sizeInp.style.border = "1px solid #cbd5e1";
-sizeInp.addEventListener("change", function () {
-state.batchSize = Math.max(2, Math.min(50, parseInt(sizeInp.value, 10) || 10));
-refillQueue();
-saveState();
-renderWordsMode();
-});
-sizeLabel.appendChild(sizeInp);
-metaRow.appendChild(sizeLabel);
-const wordDisplay = el("div", "task-main-word", prefix + w.de);
-const ruDisplay = el("div", "task-sub-hint", "...");
-ruDisplay.style.fontSize = "18px";
-ruDisplay.style.fontWeight = "700";
-ruDisplay.style.color = "#0abab5";
-ruDisplay.style.visibility = "hidden";
-topSection.appendChild(metaRow);
-topSection.appendChild(wordDisplay);
-topSection.appendChild(ruDisplay);
-const controls = el("div");
-controls.style.display = "flex";
-controls.style.flexDirection = "column";
-controls.style.gap = "8px";
-const showBtn = el("button", "secondary-btn", "Показать перевод");
-showBtn.addEventListener("click", async function () {
-ruDisplay.style.visibility = "visible";
-ruDisplay.textContent = "Перевод...";
-const list = await resolveWordTranslation(w);
-ruDisplay.textContent = list.join(", ");
-});
-const btnRow = el("div", "btn-row");
-const skipBtn = el("button", "secondary-btn", "Ещё учу");
-skipBtn.addEventListener("click", function () {
-state.wordQueue.push(state.wordQueue.shift());
-saveState();
-renderWordsMode();
-});
-const learnBtn = el("button", "primary-btn", "✓ Выучено");
-learnBtn.addEventListener("click", async function () {
-learnBtn.disabled = true;
-trackSessionEngagement();
-if (!w.ru || w.ru.length === 0) {
-await resolveWordTranslation(w);
-}
-if (!state.learnedIds.includes(w.id)) {
-state.learnedIds.push(w.id);
-checkWordsLevelUp();
-}
-state.wordQueue = state.wordQueue.filter(function (id) { return id !== w.id; });
-saveState();
-renderWordsMode();
-});
-btnRow.appendChild(skipBtn);
-btnRow.appendChild(learnBtn);
-controls.appendChild(showBtn);
-controls.appendChild(btnRow);
-card.appendChild(topSection);
-card.appendChild(controls);
-}
+  function renderWordsMode() {
+    const arena = document.querySelector(".exercise-arena");
+    const card = arena.querySelector(".arena-card");
+    const dots = arena.querySelector(".attempts-dots");
+    const pill = arena.querySelector(".pill");
+    if (dots) dots.style.visibility = "hidden";
+    if (pill) pill.textContent = state.skills.words.level;
+    card.innerHTML = "";
+
+    refillQueue();
+    if (state.wordQueue.length === 0) {
+      const box = el("div");
+      box.appendChild(el("div", "task-prompt-label", "Фантастика!"));
+      box.appendChild(el("div", "task-main-word", "Все слова выучены! 🎉"));
+      box.appendChild(el("div", "task-sub-hint", "Ты покорил весь словарь. Можешь добавить свои слова во вкладке «Словарь»."));
+      card.appendChild(box);
+      return;
+    }
+
+    const currentId = state.wordQueue.at(0);
+    const w = getAllWords().find(function (item) { return item.id === currentId; });
+    const hasArticle = Boolean(w.article);
+    const curLvl = state.skills.words.level;
+    const learnedInLvl = getLearnedCountByLevel(curLvl);
+    const ruText = (w.ru && w.ru.length > 0) ? w.ru.join(", ") : "перевод отсутствует";
+
+    const topSection = el("div");
+    const metaRow = el("div");
+    metaRow.style.display = "flex";
+    metaRow.style.justifyContent = "space-between";
+    metaRow.style.alignItems = "center";
+    metaRow.appendChild(el("span", "task-prompt-label", curLvl + ": " + learnedInLvl + "/" + WORDS_TO_NEXT_LEVEL + " • Набор: " + state.wordQueue.length));
+
+    const sizeLabel = el("label", null, "Набор: ");
+    sizeLabel.style.fontSize = "12px";
+    sizeLabel.style.fontWeight = "700";
+    const sizeInp = el("input");
+    sizeInp.type = "number";
+    sizeInp.min = "2";
+    sizeInp.max = "50";
+    sizeInp.value = String(state.batchSize);
+    sizeInp.style.width = "48px";
+    sizeInp.style.padding = "4px";
+    sizeInp.style.borderRadius = "6px";
+    sizeInp.style.border = "1px solid #cbd5e1";
+    sizeInp.addEventListener("change", function () {
+      state.batchSize = Math.max(2, Math.min(50, parseInt(sizeInp.value, 10) || 10));
+      refillQueue();
+      saveState();
+      renderWordsMode();
+    });
+    sizeLabel.appendChild(sizeInp);
+    metaRow.appendChild(sizeLabel);
+
+    const wordDisplay = el("div", "task-main-word", hasArticle ? "___ " + w.de : w.de);
+    const ruDisplay = el("div", "task-sub-hint", ruText);
+    ruDisplay.style.fontSize = "18px";
+    ruDisplay.style.fontWeight = "700";
+    ruDisplay.style.color = "#0abab5";
+    ruDisplay.style.visibility = "hidden";
+
+    topSection.appendChild(metaRow);
+    topSection.appendChild(wordDisplay);
+    topSection.appendChild(ruDisplay);
+
+    const controls = el("div");
+    controls.style.display = "flex";
+    controls.style.flexDirection = "column";
+    controls.style.gap = "8px";
+
+    let articleGuessed = !hasArticle;
+
+    if (hasArticle) {
+      const artHint = el("div", "task-sub-hint", "Выберите правильный артикль:");
+      artHint.style.fontSize = "12.5px";
+      controls.appendChild(artHint);
+
+      const artRow = el("div", "options-grid");
+      artRow.style.gridTemplateColumns = "1fr 1fr 1fr";
+      ["der", "die", "das"].forEach(function (art) {
+        const b = el("button", "option-btn", art);
+        b.addEventListener("click", function () {
+          if (art === w.article) {
+            b.classList.add("correct");
+            articleGuessed = true;
+            wordDisplay.textContent = w.article + " " + w.de;
+            ruDisplay.style.visibility = "visible";
+            learnBtn.disabled = false;
+          } else {
+            b.classList.add("wrong");
+          }
+        });
+        artRow.appendChild(b);
+      });
+      controls.appendChild(artRow);
+    } else {
+      const showBtn = el("button", "secondary-btn", "Показать перевод");
+      showBtn.addEventListener("click", function () {
+        ruDisplay.style.visibility = "visible";
+      });
+      controls.appendChild(showBtn);
+    }
+
+    const btnRow = el("div", "btn-row");
+    const skipBtn = el("button", "secondary-btn", "Ещё учу");
+    skipBtn.addEventListener("click", function () {
+      state.wordQueue.push(state.wordQueue.shift());
+      saveState();
+      renderWordsMode();
+    });
+
+    const learnBtn = el("button", "primary-btn", "✓ Выучено");
+    learnBtn.disabled = !articleGuessed;
+    learnBtn.addEventListener("click", function () {
+      trackSessionEngagement();
+      if (!state.learnedIds.includes(w.id)) {
+        state.learnedIds.push(w.id);
+        checkWordsLevelUp();
+      }
+      state.wordQueue = state.wordQueue.filter(function (id) { return id !== w.id; });
+      saveState();
+      renderWordsMode();
+    });
+
+    btnRow.appendChild(skipBtn);
+    btnRow.appendChild(learnBtn);
+    controls.appendChild(btnRow);
+
+    card.appendChild(topSection);
+    card.appendChild(controls);
+  }
 function updateDots(attemptsLeft) {
 const dots = document.querySelectorAll(".attempts-dots .dot");
 dots.forEach(function (d, i) {
